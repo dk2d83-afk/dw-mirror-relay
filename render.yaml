@@ -1,0 +1,14 @@
+# Render Blueprint — https://render.com/deploy?repo=https://github.com/dk2d83-afk/dw-mirror-relay
+services:
+  - type: web
+    name: dw-mirror-relay
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

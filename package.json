@@ -1,0 +1,20 @@
+{
+  "name": "dw-mirror-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "dW_Mirror 초경량 무료 WebSocket 중계 서버 (Koyeb · Render 1클릭 배포)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  },
+  "author": "신동우(도희아빠)",
+  "homepage": "https://github.com/dk2d83-afk/dw-mirror-relay"
+}
