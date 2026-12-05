@@ -17,7 +17,7 @@ const crypto = require('node:crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 
 const APP = 'dW_Mirror';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const MAKER = '신동우(도희아빠)';
 
 const DEFAULTS = {
@@ -30,6 +30,11 @@ const DEFAULTS = {
   maxPayload: 8 * 1024 * 1024,
   // 한 연결이 아무 데이터도 보내지 않아도 유지하는 시간 (기본 5분)
   idleMs: 5 * 60 * 1000,
+  // v1.0.1: 서버가 보내는 ping 주기 / pong 을 이만큼 못 받으면 죽은 연결로 보고 끊습니다.
+  // (휴대폰이 와이파이→5G 로 넘어가거나 통신사 NAT 가 끊으면 소켓이 '열린 채로 죽습니다'.
+  //  ping 이 없으면 서버도 양쪽 앱도 그 사실을 한참 모릅니다 — 제보 #25349 의 '20장 뒤 멈춤' 모습.)
+  pingMs: 25 * 1000,
+  pongTimeoutMs: 60 * 1000,
   // host 가 없는 대기 방을 정리하는 시간
   pendingRoomMs: 2 * 60 * 1000,
   // viewer 소켓 하나의 송신 버퍼가 이보다 크면 화면 프레임을 버림
@@ -66,6 +71,8 @@ function configFromEnv(env = process.env) {
   cfg.maxClients = readInt(env.MAX_CLIENTS, cfg.maxClients, 2, 100000);
   cfg.maxPayload = readInt(env.MAX_PAYLOAD, cfg.maxPayload, 64 * 1024, 64 * 1024 * 1024);
   cfg.idleMs = readInt(env.IDLE_MS, cfg.idleMs, 30000, 24 * 60 * 60 * 1000);
+  cfg.pingMs = readInt(env.PING_MS, cfg.pingMs, 5000, 5 * 60 * 1000);
+  cfg.pongTimeoutMs = readInt(env.PONG_TIMEOUT_MS, cfg.pongTimeoutMs, 10000, 30 * 60 * 1000);
   cfg.pendingRoomMs = readInt(env.PENDING_ROOM_MS, cfg.pendingRoomMs, 10000, 60 * 60 * 1000);
   cfg.maxBuffered = readInt(env.MAX_BUFFERED, cfg.maxBuffered, 256 * 1024, 32 * 1024 * 1024);
   cfg.maxPerIp = readInt(env.MAX_PER_IP, cfg.maxPerIp, 1, 1000);
@@ -196,6 +203,7 @@ function createRelay(options = {}) {
       rooms: rooms.size,
       clients: clients.size,
       uptime: Math.round((Date.now() - startedAt) / 1000),
+      droppedFrames,
       now: new Date().toISOString(),
     };
   }
@@ -725,6 +733,23 @@ function createRelay(options = {}) {
     const now = Date.now();
 
     for (const ws of clients) {
+      // v1.0.1 — 먼저 ping 을 보내고, pong 이 오래 없으면 죽은 연결로 보고 끊습니다.
+      if (now - ws._dw.lastSeen > cfg.pongTimeoutMs) {
+        log('dead peer', ws._dw.deviceId);
+        try {
+          ws.terminate();
+        } catch {
+          /* ignore */
+        }
+        continue;
+      }
+      if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.ping();
+        } catch {
+          /* ignore */
+        }
+      }
       if (now - ws._dw.lastSeen > cfg.idleMs) {
         log('idle close', ws._dw.deviceId);
         try {
@@ -748,7 +773,7 @@ function createRelay(options = {}) {
       // 그래도 너무 많으면 위조된 헤더로 메모리를 채우지 못하게 비웁니다.
       if (ipWindows.size > 50000) ipWindows.clear();
     }
-  }, 30000);
+  }, Math.min(30000, Math.max(5000, Math.round(cfg.pingMs / 2))));
   sweeper.unref();
 
   // ---------------------------------------------------------------- public ---

@@ -469,3 +469,36 @@ test('disconnect frees the room for a new host immediately', async () => {
   assert.equal(welcome.id, 'host:b');
   host2.ws.close();
 });
+
+// ---------------------------------------------------------------- v1.0.1 ---
+// 회선이 조용히 죽은 상대(핑에 응답하지 않는 소켓)를 60초 idle 이 아니라
+// ping/pong 타임아웃으로 빨리 정리하는지 — 제보 #25349 '20장 뒤 멈춤' 대비.
+test('v1.0.1 — pong 이 없는 연결은 ping 타임아웃으로 끊는다', async () => {
+  const quick = createRelay({
+    log: false,
+    connPerMinute: 10000,
+    maxPerIp: 500,
+    pingMs: 500,
+    pongTimeoutMs: 900,
+  });
+  const addr = await quick.listen(0, '127.0.0.1');
+  const url = `ws://127.0.0.1:${addr.port}`;
+  try {
+    const { ws } = await open('code=DEAD-0001&role=host', url);
+    // ws 는 ping 을 자동으로 pong 합니다 — 그 자동 응답을 없애 '죽은 휴대폰'을 흉내 냅니다.
+    ws.pong = () => {};
+    const started = Date.now();
+    const code = await closeCode(ws);
+    const took = Date.now() - started;
+    assert.ok(took < 8000, `너무 오래 걸림: ${took}ms`);
+    assert.ok(code === 1006 || code === 1005, `close code=${code}`);
+  } finally {
+    await quick.close();
+  }
+});
+
+test('v1.0.1 — /health 에 버린 프레임 수(droppedFrames)가 보인다', async () => {
+  const health = await (await fetch(`${base}/health`)).json();
+  assert.equal(typeof health.droppedFrames, 'number');
+  assert.ok(health.version === '1.0.1', health.version);
+});
