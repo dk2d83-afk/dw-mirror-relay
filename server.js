@@ -8,7 +8,7 @@
  * - 화면 JPEG 프레임(바이너리)과 JSON 제어 메시지를 손대지 않고 그대로 전달합니다.
  * - Koyeb / Render 무료 티어(512MB RAM)에서 24시간 가볍게 돌도록 만들었습니다.
  *
- * 제작자: 신동우(도희아빠)
+ * 제작자: 도희아빠
  * 프로토콜: RELAY_PROTOCOL.md
  */
 
@@ -18,7 +18,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 const APP = 'dW_Mirror';
 const VERSION = '1.0.1';
-const MAKER = '신동우(도희아빠)';
+const MAKER = '도희아빠';
 
 const DEFAULTS = {
   // 한 방에 동시에 붙을 수 있는 viewer 수

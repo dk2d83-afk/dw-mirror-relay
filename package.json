@@ -15,6 +15,6 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "author": "신동우(도희아빠)",
+  "author": "도희아빠",
   "homepage": "https://github.com/dk2d83-afk/dw-mirror-relay"
 }

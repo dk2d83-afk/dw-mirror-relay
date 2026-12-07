@@ -150,7 +150,7 @@ test('root page and version.json respond', async () => {
 
   const ver = await (await fetch(`${base}/version.json`)).json();
   assert.equal(ver.relay, 'dw-mirror-relay');
-  assert.equal(ver.maker, '신동우(도희아빠)');
+  assert.equal(ver.maker, '도희아빠');
 });
 
 test('unknown path returns 404 JSON', async () => {
